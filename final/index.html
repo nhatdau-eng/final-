@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LuxeStay - Hệ thống quản lý khách sạn 5 sao cao cấp</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background-color: #f4f6f9; color: #333; }
+        .main-nav { background-color: #1a252f; padding: 15px 20px; }
+        .main-nav ul { list-style: none; display: flex; gap: 20px; }
+        .main-nav a { color: #fff; text-decoration: none; font-weight: bold; padding: 8px 16px; border-radius: 4px; cursor: pointer; }
+        .main-nav a.active, .main-nav a:hover { background-color: #34495e; }
+        .view-section { padding: 20px; display: none; }
+        .view-section.active { display: block; }
+        h2 { margin-bottom: 20px; color: #2c3e50; border-bottom: 2px solid #bdc3c7; padding-bottom: 10px; }
+        .suggest-bar, .booking-form-box { background: #fff; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .form-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-weight: bold; color: #4a5568; }
+        .form-group input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; }
+        .btn-submit { background-color: #3498db; color: white; padding: 12px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 16px; width: 100%; }
+        .message-box { padding: 12px; border-radius: 4px; font-weight: bold; margin-bottom: 15px; display: none; }
+        .notify-box { background-color: #e0f2fe; color: #0369a1; padding: 10px; border-radius: 4px; font-weight: bold; display: none; margin-bottom: 15px; border-left: 4px solid #0284c7; }
+        .room-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 30px; }
+        .room-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 15px; text-align: center; }
+        .clickable-room { cursor: pointer; transition: transform 0.2s; }
+        .clickable-room:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .bg-green { border-top: 5px solid #2ecc71; background-color: #f6fff9; } 
+        .bg-red { border-top: 5px solid #e74c3c; background-color: #fff5f5; cursor: not-allowed; }   
+        .bg-highlight { border-top: 5px solid #f39c12; background-color: #fef9e7; }
+        .admin-layout { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        .admin-block { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px 15px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+        th { background-color: #f8fafc; }
+        .badge-room { background-color: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        .badge-points { background-color: #fef3c7; color: #d97706; padding: 4px 8px; border-radius: 50px; font-weight: bold; }
+        .canvas-container { text-align: center; margin: 15px 0; background: #fff; padding: 15px; border-radius: 8px; }
+        canvas { background-color: #fafbfc; border: 1px solid #edf2f7; border-radius: 4px; }
+        
+        /* CSS Badge đếm phòng trống thêm mới */
+        .status-counter-bar { background: #e2e8f0; padding: 10px 15px; border-radius: 6px; margin-bottom: 15px; font-weight: bold; display: inline-block; color: #2d3748; }
+        .status-counter-bar span { color: #2ea75a; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+    <nav class="main-nav">
+        <ul>
+            <li><a href="#" id="btn-client" class="active" onclick="switchView('client')">Client View (Khách hàng)</a></li>
+            <li><a href="#" id="id-btn-admin" onclick="switchView('admin')">Admin Dashboard (Quản trị)</a></li>
+        </ul>
+    </nav>
+
+    <main id="view-client" class="view-section active">
+        <h2>Khu vực Khách Hàng</h2>
+        
+        <section class="suggest-bar" style="display:flex; gap:15px; align-items:center; flex-wrap: wrap;">
+            <div>
+                <label for="suggest-quantity" style="font-weight: bold;">👨‍👩‍👧‍👦 Nhập số lượng phòng cạnh nhau:</label>
+                <input type="number" id="suggest-quantity" min="1" max="5" value="3" style="padding:6px; width: 70px; margin-left: 5px;">
+            </div>
+     <button type="button" id="btn-suggest-adjacent" style="background-color:#e67e22; color:white; padding:8px 15px; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">
+        Tìm phòng liền kề
+    </button>
+        </section>
+        <div id="suggest-msg" class="message-box"></div>
+
+        <section>
+            <h3 style="margin-bottom: 10px;">Sơ đồ trạng thái phòng thực tế</h3>
+            
+            <div class="status-counter-bar">
+                🏨 Hệ thống đang còn: <span id="available-count">0</span> phòng trống sẵn sàng phục vụ
+            </div>
+             <div class="status-counter-bar">
+                🏨 Hệ thống đang còn: <span id="room-count2">0</span> phòng đã đặt
+            </div>
+            
+            <div class="room-grid" id="room-grid-container"></div>
+        </section>
+
+        <section class="booking-form-box" id="booking-form-section">
+            <h3 style="margin-bottom: 15px;">Thông tin đăng ký</h3>
+            <div id="referral-discount-notify" class="notify-box"></div>
+            <div id="form-error-msg" class="message-box"></div>
+            
+            <form id="hotel-booking-form">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                    <div class="form-group">
+                        <label for="form-check-in">📅 Ngày nhận phòng:</label>
+                        <input type="date" id="form-check-in" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="form-check-out">📅 Ngày trả phòng:</label>
+                        <input type="date" id="form-check-out" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-customer-id">Mã số Khách hàng:</label>
+                    <input type="text" id="form-customer-id" placeholder="Mã khách hàng">
+                </div>
+                <div class="form-group">
+                    <label for="form-room-id">Phòng đã chọn:</label>
+                    <input type="text" id="form-room-id" readonly placeholder="Vui lòng click chọn phòng ở sơ đồ trên">
+
+                </div>
+                <div class="form-group">
+                    <label>Giá tiền thực tế tính theo số đêm:</label>
+                    <div id="live-price-text" style="font-size:18px; font-weight:bold; color: #2b6cb0;">Chưa chọn phòng</div>
+                </div>
+                <div class="form-group">
+                    <label for="form-customer-name">Họ và Tên:</label>
+                    <input type="text" id="form-customer-name" placeholder="Nhập đầy đủ họ tên">
+                </div>
+                <div class="form-group">
+                    <label for="form-customer-phone">Số Điện thoại:</label>
+                    <input type="text" id="form-customer-phone" placeholder="Ví dụ: 0912345678">
+                </div>
+                <button type="submit" class="btn-submit">Xác Nhận Đặt Phòng</button>
+            </form>
+        </section>
+    </main>
+    <main id="view-admin" class="view-section">
+        <h2>Hệ thống quản trị LuxeStay</h2>
+        
+        <div class="admin-block canvas-container">
+            <h3 style="margin-bottom: 10px; text-align: left;">📊 Biểu đồ thống kê doanh thu theo loại phòng (Đơn vị: Triệu VNĐ)</h3>
+            <canvas id="revenueChart" width="450" height="250"></canvas>
+        </div>
+
+        <div class="admin-layout">
+            <div class="admin-content">
+                <section class="admin-block">
+                    <h3>Lịch sử hóa đơn giao dịch</h3>
+                    <div style="margin: 10px 0; display:flex; gap:10px;">
+                        <button id="btn-sort-price" style="padding:6px; cursor:pointer;">⇅ Sắp xếp giá giảm dần</button>
+                        <button id="btn-reset-filter" style="padding:6px; cursor:pointer;">🔄 Xem tất cả</button>
+    
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Mã Booking</th>
+                                <th>Khách Hàng</th>
+                                <th>Mã Phòng</th>
+                                <th>Thời gian ở</th>
+                                <th>Giá Thực Tế Trọn Gói</th>
+                                <th>Trạng Thái</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-table-body"></tbody>
+                    </table>
+                </section>
+
+                <section class="admin-block">
+                    <h3>Cây khách hàng & Điểm thưởng Referral</h3>
+                    <table>
+                        <thead>
+                            <tr><th>Mã KH</th><th>Tên Khách Hàng</th><th>Số Điện Thoại</th><th>Điểm Thưởng Đệ Quy</th></tr>
+                        </thead>
+                        <tbody id="admin-customer-body"></tbody>
+                    </table>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function switchView(viewName) {
+            document.getElementById('view-client').classList.remove('active');
+            document.getElementById('view-admin').classList.remove('active');
+            document.getElementById('btn-client').classList.remove('active');
+            document.getElementById('id-btn-admin').classList.remove('active');
+
+            if(viewName === 'client') {
+                document.getElementById('view-client').classList.add('active');
+                document.getElementById('btn-client').classList.add('active');
+            } else {
+                document.getElementById('view-admin').classList.add('active');
+                document.getElementById('id-btn-admin').classList.add('active');
+            }
+        }
+    </script>
+    <script type="module" src="app.js"></script>
+</body>
+</html>
